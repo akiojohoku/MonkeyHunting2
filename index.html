@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>モンキーハンティング シミュレーター</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --border: #1e3a5f;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --monkey: #ffa500;
+    --bullet: #ff3366;
+    --grid: rgba(0, 212, 255, 0.06);
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(18px, 3vw, 28px);
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+  }
+
+  .main-container {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Canvas wrapper */
+  .canvas-wrapper {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #060b14;
+    box-shadow: 0 0 40px rgba(0,212,255,0.08), inset 0 0 60px rgba(0,0,0,0.5);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+  }
+
+  .canvas-overlay-msg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* Controls */
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 32px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .control-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    color: var(--accent);
+  }
+
+  input[type=range] {
+    width: 100%;
+    height: 4px;
+    -webkit-appearance: none;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(0,212,255,0.6);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  /* Buttons row */
+  .buttons {
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 6px;
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-fire {
+    background: linear-gradient(135deg, #ff3366, #ff6b35);
+    color: white;
+    box-shadow: 0 4px 20px rgba(255,51,102,0.4);
+  }
+
+  .btn-fire:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(255,51,102,0.6);
+  }
+
+  .btn-fire:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-reset {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    box-shadow: 0 0 10px rgba(0,212,255,0.1);
+  }
+
+  .btn-reset:hover {
+    background: rgba(0,212,255,0.1);
+    box-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    gap: 20px;
+    padding: 12px 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    flex-wrap: wrap;
+  }
+
+  .status-item {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .status-label { color: var(--muted); }
+  .status-val { color: var(--accent); }
+
+  /* Legend dots */
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    vertical-align: middle;
+  }
+
+  /* Checkbox style toggle */
+  .toggle-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 0 4px;
+    flex-wrap: wrap;
+  }
+
+  .toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-label input[type=checkbox] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+  }
+</style>
+</head>
+<body>
+
+<h1>🎯 Monkey Hunting</h1>
+<p class="subtitle">モンキーハンティング シミュレーター ― 重力の法則を体感しよう</p>
+
+<div class="main-container">
+  <div class="canvas-wrapper">
+    <canvas id="canvas"></canvas>
+    <div class="canvas-overlay-msg" id="overlayMsg"></div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item">
+      <span class="dot" style="background:var(--bullet)"></span>
+      <span class="status-label">弾丸</span>
+    </div>
+    <div class="status-item">
+      <span class="dot" style="background:var(--monkey)"></span>
+      <span class="status-label">サル</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label">時間</span>
+      <span class="status-val" id="statusTime">0.00 s</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label">弾丸位置</span>
+      <span class="status-val" id="statusBullet">—</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label">サル位置</span>
+      <span class="status-val" id="statusMonkey">—</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label">結果</span>
+      <span class="status-val" id="statusResult">待機中</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <div class="control-label">
+        <span>🔫 発射角度</span>
+        <span class="control-value" id="angleVal">45°</span>
+      </div>
+      <input type="range" id="angleSlider" min="5" max="85" value="45" step="1">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>⚡ 初速度</span>
+        <span class="control-value" id="speedVal">25 m/s</span>
+      </div>
+      <input type="range" id="speedSlider" min="5" max="50" value="25" step="1">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>🐒 サルのX位置</span>
+        <span class="control-value" id="monkeyXVal">75%</span>
+      </div>
+      <input type="range" id="monkeyXSlider" min="30" max="90" value="75" step="1">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>📐 サルの高さ</span>
+        <span class="control-value" id="monkeyYVal">70%</span>
+      </div>
+      <input type="range" id="monkeyYSlider" min="20" max="85" value="70" step="1">
+    </div>
+  </div>
+
+  <div class="toggle-row">
+    <label class="toggle-label">
+      <input type="checkbox" id="showTrail" checked>
+      軌跡を表示
+    </label>
+    <label class="toggle-label">
+      <input type="checkbox" id="showAimLine" checked>
+      照準線を表示
+    </label>
+    <label class="toggle-label">
+      <input type="checkbox" id="showVertical" checked>
+      落下比較線を表示
+    </label>
+    <label class="toggle-label">
+      <input type="checkbox" id="noGravity" unchecked>
+      重力なし（確認用）
+    </label>
+    <label class="toggle-label">
+      <input type="checkbox" id="showVector" checked>
+      初速度ベクトルを表示
+    </label>
+  </div>
+
+  <div class="buttons">
+    <button class="btn btn-fire" id="btnFire">🔫 発射</button>
+    <button class="btn btn-reset" id="btnReset">↺ リセット</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+// Physical scale: 1 pixel = SCALE meters
+const SCALE = 0.15; // m/px
+const g = 9.8; // m/s^2
+
+let W, H;
+let animId = null;
+let running = false;
+
+// World state
+let state = {
+  t: 0,
+  bullet: { x: 0, y: 0, vx: 0, vy: 0 },
+  monkey: { x: 0, y: 0, vy: 0 },
+  bulletTrail: [],
+  monkeyTrail: [],
+  done: false,
+  hit: false,
+  hitPos: null,
+};
+
+// Parameters (in screen pixels)
+let params = {
+  angle: 45,     // degrees
+  speed: 25,     // m/s
+  monkeyXPct: 75,
+  monkeyYPct: 70,
+};
+
+function resize() {
+  const wrapper = canvas.parentElement;
+  W = wrapper.clientWidth;
+  H = Math.round(W * 0.6);
+  canvas.width = W;
+  canvas.height = H;
+  if (!running) drawStatic();
+}
+
+// Convert world coords (m) to canvas px
+// Origin at bottom-left (gunX, groundY)
+let gunX, groundY;
+function wx(xm) { return gunX + xm / SCALE; }
+function wy(ym) { return groundY - ym / SCALE; }
+
+// Canvas px to world meters
+function cxm(px) { return (px - gunX) * SCALE; }
+function cym(py) { return (groundY - py) * SCALE; }
+
+function getMonkeyScreenPos() {
+  return {
+    x: W * params.monkeyXPct / 100,
+    y: H * (1 - params.monkeyYPct / 100),
+  };
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(0,212,255,0.05)';
+  ctx.lineWidth = 1;
+  const step = 60;
+  for (let x = gunX; x < W; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = groundY; y > 0; y -= step) {
+    ctx.beginPath(); ctx.moveTo(gunX, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+}
+
+function drawAxes() {
+  ctx.strokeStyle = 'rgba(0,212,255,0.25)';
+  ctx.lineWidth = 1.5;
+  // x axis
+  ctx.beginPath(); ctx.moveTo(gunX, groundY); ctx.lineTo(W - 10, groundY); ctx.stroke();
+  // y axis
+  ctx.beginPath(); ctx.moveTo(gunX, groundY); ctx.lineTo(gunX, 15); ctx.stroke();
+}
+
+function drawStatic() {
+  ctx.clearRect(0, 0, W, H);
+  gunX = 40; groundY = H - 40;
+
+  drawGrid();
+  drawAxes();
+
+  const mpos = getMonkeyScreenPos();
+
+  // Aim line
+  if (document.getElementById('showAimLine').checked) {
+    const angleRad = params.angle * Math.PI / 180;
+    const dx = Math.cos(angleRad) * 2000;
+    const dy = Math.sin(angleRad) * 2000;
+    ctx.save();
+    ctx.setLineDash([8, 8]);
+    ctx.strokeStyle = 'rgba(255,51,102,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(gunX, groundY);
+    ctx.lineTo(gunX + dx / SCALE, groundY - dy / SCALE);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Vertical drop line from monkey
+  if (document.getElementById('showVertical').checked) {
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = 'rgba(255,165,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mpos.x, mpos.y);
+    ctx.lineTo(mpos.x, groundY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Draw monkey
+  drawMonkeyShape(mpos.x, mpos.y, 14, state.done && state.hit ? '#ff3366' : '#ffa500');
+
+  // Draw gun
+  drawGun(gunX, groundY, params.angle);
+
+  // Labels
+  ctx.font = '11px "Noto Sans JP"';
+  ctx.fillStyle = 'rgba(100,116,139,0.8)';
+  ctx.fillText(`v₀ = ${params.speed} m/s`, gunX + 6, groundY - 6);
+
+  const mxm = cxm(mpos.x).toFixed(1);
+  const mym = cym(mpos.y).toFixed(1);
+  ctx.fillText(`(${mxm}m, ${mym}m)`, mpos.x + 18, mpos.y - 6);
+
+  // Velocity vectors
+  drawVelocityVectors(gunX, groundY);
+}
+
+function drawMonkeyShape(x, y, r, color) {
+  // Body
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 15;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // Face
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.arc(x - r*0.3, y - r*0.15, r*0.15, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + r*0.3, y - r*0.15, r*0.15, 0, Math.PI*2); ctx.fill();
+  // Smile
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y + r*0.1, r*0.3, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+}
+
+function drawGun(x, y, angle) {
+  const rad = angle * Math.PI / 180;
+  const len = 24;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-rad);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(len, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Gun base
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#475569';
+  ctx.fill();
+}
+
+// Draw an arrow from (x,y) in direction (dx,dy) pixels with given color and label
+function drawArrow(x, y, dx, dy, color, label, lineWidth) {
+  const len = Math.sqrt(dx*dx + dy*dy);
+  if (len < 2) return;
+  const ux = dx / len, uy = dy / len;
+  const headLen = Math.min(12, len * 0.35);
+  const headAngle = Math.PI / 6;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lineWidth || 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.lineCap = 'round';
+
+  // Shaft
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + dx - ux * headLen * 0.6, y + dy - uy * headLen * 0.6);
+  ctx.stroke();
+
+  // Arrowhead
+  ctx.beginPath();
+  ctx.moveTo(x + dx, y + dy);
+  ctx.lineTo(
+    x + dx - headLen * (ux * Math.cos(headAngle) - uy * Math.sin(headAngle)),
+    y + dy - headLen * (uy * Math.cos(headAngle) + ux * Math.sin(headAngle))
+  );
+  ctx.lineTo(
+    x + dx - headLen * (ux * Math.cos(-headAngle) - uy * Math.sin(-headAngle)),
+    y + dy - headLen * (uy * Math.cos(-headAngle) + ux * Math.sin(-headAngle))
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Label
+  if (label) {
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 12px "Noto Sans JP"';
+    ctx.fillStyle = color;
+    // Offset label perpendicular to arrow direction
+    const perpX = -uy, perpY = ux;
+    const midX = x + dx * 0.55 + perpX * 14;
+    const midY = y + dy * 0.55 + perpY * 14;
+    ctx.fillText(label, midX, midY);
+  }
+  ctx.restore();
+}
+
+function drawVelocityVectors(originX, originY) {
+  if (!document.getElementById('showVector').checked) return;
+
+  const rad = params.angle * Math.PI / 180;
+  // Scale: 1 m/s = 3px (proportional)
+  const PX_PER_MS = 3;
+  const v = params.speed;
+  const vx = v * Math.cos(rad);
+  const vy = v * Math.sin(rad);
+
+  // Pixel lengths
+  const totalDx = vx * PX_PER_MS;
+  const totalDy = -vy * PX_PER_MS; // canvas y is inverted
+  const compXdx = vx * PX_PER_MS;
+  const compYdy = -vy * PX_PER_MS;
+
+  // Draw vx component (horizontal, cyan-ish)
+  drawArrow(originX, originY, compXdx, 0, '#00e5ff',
+    `vx=${vx.toFixed(1)}m/s`, 1.5);
+
+  // Draw vy component (vertical, lime-ish)
+  drawArrow(originX, originY, 0, compYdy, '#aaff00',
+    `vy=${vy.toFixed(1)}m/s`, 1.5);
+
+  // Draw resultant v0 (bright white/yellow)
+  drawArrow(originX, originY, totalDx, totalDy, '#ffffff',
+    `v₀=${v}m/s`, 2.5);
+
+  // Draw dashed right-angle indicator
+  ctx.save();
+  ctx.setLineDash([3, 4]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(originX + compXdx, originY);
+  ctx.lineTo(originX + compXdx, originY + compYdy);
+  ctx.moveTo(originX, originY + compYdy);
+  ctx.lineTo(originX + compXdx, originY + compYdy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// ── Sound Effects via Web Audio API ──────────────────────────────
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playGunshot() {
+  const ac = getAudioCtx();
+  // Noise burst (white noise filtered to low-freq thud + high crack)
+  const bufLen = ac.sampleRate * 0.35;
+  const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufLen; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.5);
+  }
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+
+  // Low-pass for body thud
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(1200, ac.currentTime);
+  lp.frequency.exponentialRampToValueAtTime(80, ac.currentTime + 0.3);
+
+  // High-pass crack layer
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 3000;
+
+  const gainLow = ac.createGain();
+  gainLow.gain.setValueAtTime(2.5, ac.currentTime);
+  gainLow.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.35);
+
+  const gainHigh = ac.createGain();
+  gainHigh.gain.setValueAtTime(1.0, ac.currentTime);
+  gainHigh.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.08);
+
+  const src2 = ac.createBufferSource();
+  const buf2 = ac.createBuffer(1, bufLen, ac.sampleRate);
+  const d2 = buf2.getChannelData(0);
+  for (let i = 0; i < bufLen; i++) d2[i] = data[i];
+  src2.buffer = buf2;
+
+  src.connect(lp); lp.connect(gainLow); gainLow.connect(ac.destination);
+  src2.connect(hp); hp.connect(gainHigh); gainHigh.connect(ac.destination);
+
+  src.start();
+  src2.start();
+}
+
+function playMonkeyScream() {
+  const ac = getAudioCtx();
+  const osc1 = ac.createOscillator();
+  const osc2 = ac.createOscillator();
+  const gainNode = ac.createGain();
+  const distortion = ac.createWaveShaper();
+
+  // Waveshaper for distorted screech
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const x = (i * 2) / 256 - 1;
+    curve[i] = (Math.PI + 300) * x / (Math.PI + 300 * Math.abs(x));
+  }
+  distortion.curve = curve;
+
+  osc1.type = 'sawtooth';
+  osc2.type = 'square';
+
+  // Pitch slide: starts high, cracks down (monkey "EEEK!")
+  osc1.frequency.setValueAtTime(900, ac.currentTime);
+  osc1.frequency.exponentialRampToValueAtTime(300, ac.currentTime + 0.15);
+  osc1.frequency.exponentialRampToValueAtTime(550, ac.currentTime + 0.3);
+  osc1.frequency.exponentialRampToValueAtTime(200, ac.currentTime + 0.6);
+
+  osc2.frequency.setValueAtTime(880, ac.currentTime);
+  osc2.frequency.exponentialRampToValueAtTime(280, ac.currentTime + 0.15);
+  osc2.frequency.exponentialRampToValueAtTime(500, ac.currentTime + 0.3);
+  osc2.frequency.exponentialRampToValueAtTime(180, ac.currentTime + 0.6);
+
+  gainNode.gain.setValueAtTime(0.35, ac.currentTime);
+  gainNode.gain.setValueAtTime(0.4, ac.currentTime + 0.05);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.7);
+
+  osc1.connect(distortion);
+  osc2.connect(distortion);
+  distortion.connect(gainNode);
+  gainNode.connect(ac.destination);
+
+  osc1.start(); osc1.stop(ac.currentTime + 0.7);
+  osc2.start(); osc2.stop(ac.currentTime + 0.7);
+}
+// ─────────────────────────────────────────────────────────────────
+
+function startSim() {
+  if (running) return;
+  running = true;
+
+  gunX = 40; groundY = H - 40;
+  const mpos = getMonkeyScreenPos();
+
+  // Initial positions in meters
+  const bx0 = 0, by0 = 0;
+  const mx0 = cxm(mpos.x), my0 = cym(mpos.y);
+
+  const rad = params.angle * Math.PI / 180;
+  const noGrav = document.getElementById('noGravity').checked;
+
+  state = {
+    t: 0,
+    bullet: { x: bx0, y: by0, vx: params.speed * Math.cos(rad), vy: params.speed * Math.sin(rad) },
+    monkey: { x: mx0, y: my0, vy: 0 },
+    bulletTrail: [[bx0, by0]],
+    monkeyTrail: [[mx0, my0]],
+    done: false,
+    hit: false,
+    hitPos: null,
+    noGrav,
+  };
+
+  document.getElementById('btnFire').disabled = true;
+  document.getElementById('overlayMsg').style.opacity = 0;
+
+  // 🔫 Gunshot sound
+  playGunshot();
+
+  const dt = 0.016;
+  function step() {
+    if (!running) return;
+
+    const gravity = state.noGrav ? 0 : g;
+    state.t += dt;
+    const t = state.t;
+
+    // Bullet
+    state.bullet.x = state.bullet.vx * t;
+    state.bullet.y = state.bullet.vy * t - 0.5 * gravity * t * t;
+
+    // Monkey falls
+    state.monkey.y = state.monkey.y - 0.5 * gravity * dt * dt - state.monkey.vy * dt;
+    state.monkey.vy += gravity * dt; // velocity downward
+
+    // Actually recompute monkey properly
+    const my0init = cym(getMonkeyScreenPos().y);
+    state.monkey.y = my0init - 0.5 * gravity * t * t;
+
+    // Trails
+    if (t * 20 % 1 < 0.3) {
+      state.bulletTrail.push([state.bullet.x, state.bullet.y]);
+      state.monkeyTrail.push([state.monkey.x, state.monkey.y]);
+    }
+
+    // Check hit (within 1.5m)
+    const dx = state.bullet.x - state.monkey.x;
+    const dy = state.bullet.y - state.monkey.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (dist < 1.5) {
+      state.done = true;
+      state.hit = true;
+      state.hitPos = { x: state.bullet.x, y: state.bullet.y };
+      // 🐒 Monkey scream on hit
+      playMonkeyScream();
+    }
+
+    // Check out of bounds
+    const bpx = wx(state.bullet.x), bpy = wy(state.bullet.y);
+    const mpx = wx(state.monkey.x), mpy = wy(state.monkey.y);
+
+    if (bpx > W + 50 || bpy > groundY + 50 || mpy > groundY + 10 || state.t > 15) {
+      state.done = true;
+      state.hit = false;
+    }
+
+    render();
+    updateStatus();
+
+    if (state.done) {
+      running = false;
+      document.getElementById('btnFire').disabled = false;
+      showResult();
+    } else {
+      animId = requestAnimationFrame(step);
+    }
+  }
+
+  animId = requestAnimationFrame(step);
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+  drawGrid();
+  drawAxes();
+
+  const mpos = getMonkeyScreenPos();
+
+  // Vertical drop line
+  if (document.getElementById('showVertical').checked) {
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = 'rgba(255,165,0,0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(wx(state.monkey.x), groundY);
+    ctx.lineTo(wx(state.monkey.x), wy(state.monkey.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Aim line
+  if (document.getElementById('showAimLine').checked) {
+    const angleRad = params.angle * Math.PI / 180;
+    const dx2 = Math.cos(angleRad) * 2000;
+    const dy2 = Math.sin(angleRad) * 2000;
+    ctx.save();
+    ctx.setLineDash([8, 8]);
+    ctx.strokeStyle = 'rgba(255,51,102,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gunX, groundY);
+    ctx.lineTo(gunX + dx2 / SCALE, groundY - dy2 / SCALE);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Trails
+  if (document.getElementById('showTrail').checked) {
+    // Bullet trail
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,51,102,0.5)';
+    ctx.lineWidth = 2;
+    state.bulletTrail.forEach(([x, y], i) => {
+      const px = wx(x), py = wy(y);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(wx(state.bullet.x), wy(state.bullet.y));
+    ctx.stroke();
+
+    // Monkey trail
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,165,0,0.4)';
+    ctx.lineWidth = 2;
+    state.monkeyTrail.forEach(([x, y], i) => {
+      const px = wx(x), py = wy(y);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(wx(state.monkey.x), wy(state.monkey.y));
+    ctx.stroke();
+  }
+
+  // Hit flash
+  if (state.done && state.hit && state.hitPos) {
+    ctx.beginPath();
+    ctx.arc(wx(state.hitPos.x), wy(state.hitPos.y), 30, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,100,0.15)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(wx(state.hitPos.x), wy(state.hitPos.y), 18, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,100,0.3)';
+    ctx.fill();
+  }
+
+  // Draw monkey
+  const monkeyColor = (state.done && state.hit) ? '#ff3366' : '#ffa500';
+  drawMonkeyShape(wx(state.monkey.x), wy(state.monkey.y), 14, monkeyColor);
+
+  // Draw bullet
+  ctx.beginPath();
+  ctx.arc(wx(state.bullet.x), wy(state.bullet.y), 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff3366';
+  ctx.shadowColor = '#ff3366';
+  ctx.shadowBlur = 12;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Draw gun
+  drawGun(gunX, groundY, params.angle);
+
+  // Velocity vectors
+  drawVelocityVectors(gunX, groundY);
+}
+
+function showResult() {
+  const msg = document.getElementById('overlayMsg');
+  if (state.hit) {
+    msg.textContent = '🎯 HIT! 命中！';
+    msg.style.color = '#ffd700';
+    msg.style.textShadow = '0 0 30px rgba(255,215,0,0.8)';
+  } else {
+    msg.textContent = '💨 MISS! はずれ';
+    msg.style.color = '#94a3b8';
+    msg.style.textShadow = 'none';
+  }
+  msg.style.opacity = 1;
+  document.getElementById('statusResult').textContent = state.hit ? '命中！' : 'はずれ';
+  document.getElementById('statusResult').style.color = state.hit ? '#ffd700' : '#ff6b35';
+}
+
+function updateStatus() {
+  document.getElementById('statusTime').textContent = state.t.toFixed(2) + ' s';
+  document.getElementById('statusBullet').textContent =
+    `(${state.bullet.x.toFixed(1)}m, ${state.bullet.y.toFixed(1)}m)`;
+  document.getElementById('statusMonkey').textContent =
+    `(${state.monkey.x.toFixed(1)}m, ${state.monkey.y.toFixed(1)}m)`;
+  if (!state.done) document.getElementById('statusResult').textContent = '飛行中...';
+}
+
+function resetSim() {
+  if (animId) cancelAnimationFrame(animId);
+  running = false;
+  state = { t: 0, bullet: {}, monkey: {}, bulletTrail: [], monkeyTrail: [], done: false, hit: false };
+  document.getElementById('btnFire').disabled = false;
+  document.getElementById('overlayMsg').style.opacity = 0;
+  document.getElementById('statusTime').textContent = '0.00 s';
+  document.getElementById('statusBullet').textContent = '—';
+  document.getElementById('statusMonkey').textContent = '—';
+  document.getElementById('statusResult').textContent = '待機中';
+  document.getElementById('statusResult').style.color = 'var(--accent)';
+  drawStatic();
+}
+
+// Sliders
+function bindSliders() {
+  const angleSlider = document.getElementById('angleSlider');
+  const speedSlider = document.getElementById('speedSlider');
+  const mxSlider = document.getElementById('monkeyXSlider');
+  const mySlider = document.getElementById('monkeyYSlider');
+
+  angleSlider.addEventListener('input', () => {
+    params.angle = +angleSlider.value;
+    document.getElementById('angleVal').textContent = params.angle + '°';
+    if (!running) drawStatic();
+  });
+  speedSlider.addEventListener('input', () => {
+    params.speed = +speedSlider.value;
+    document.getElementById('speedVal').textContent = params.speed + ' m/s';
+    if (!running) drawStatic();
+  });
+  mxSlider.addEventListener('input', () => {
+    params.monkeyXPct = +mxSlider.value;
+    document.getElementById('monkeyXVal').textContent = params.monkeyXPct + '%';
+    if (!running) drawStatic();
+  });
+  mySlider.addEventListener('input', () => {
+    params.monkeyYPct = +mySlider.value;
+    document.getElementById('monkeyYVal').textContent = params.monkeyYPct + '%';
+    if (!running) drawStatic();
+  });
+
+  ['showTrail','showAimLine','showVertical','noGravity','showVector'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      if (!running) drawStatic();
+    });
+  });
+}
+
+document.getElementById('btnFire').addEventListener('click', startSim);
+document.getElementById('btnReset').addEventListener('click', resetSim);
+
+window.addEventListener('resize', () => { resize(); });
+
+bindSliders();
+resize();
+</script>
+</body>
+</html>
